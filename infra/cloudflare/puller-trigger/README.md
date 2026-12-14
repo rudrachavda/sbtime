@@ -5,11 +5,15 @@ Starts SBTime's data pullers on time. GitHub's own schedule for
 dropped most runs (1 of about 28 in its first evening), so this Worker's cron
 triggers start the workflow through GitHub's "Run workflow" API instead.
 
+Once a week it also keeps the UAT site's Upstash Redis database awake:
+Upstash archives a free database after about 30 days with no requests.
+
 | Cron (UTC)     | Pullers                                             |
 | -------------- | --------------------------------------------------- |
 | `*/15 * * * *` | `enrollment-active` (seat counts, seat alerts)      |
 | `5 3,15 * * *` | `catalog-active`, then `terms-nearby`               |
 | `20 10 * * *`  | `finals-active`, then `enrollment-current-ucsbplat` |
+| `17 19 * * 2`  | UAT keep-alive (Tuesdays), no GitHub token needed   |
 
 It runs on Cloudflare's free plan and has no web address.
 
@@ -45,12 +49,16 @@ It runs on Cloudflare's free plan and has no web address.
 ## Check it
 
 - Cloudflare dashboard → Workers & Pages → `sbtime-puller-trigger` →
-  **Settings → Trigger events** lists the three crons, and **Logs** shows
-  `Started enrollment-active` every 15 minutes.
+  **Settings → Trigger events** lists the four crons, and **Logs** shows
+  `Started enrollment-active` every 15 minutes and
+  `UAT keep-alive: 404 from https://uat.ucsbtime.com/api/keepalive` on
+  Tuesdays. The 404 is expected: the path matches no route on purpose.
 - GitHub → Actions → Data pullers shows a new run every 15 minutes.
 
 A failed start (for example an expired token) shows in the Worker's logs as
-`GitHub refused to start ...: 401`.
+`GitHub refused to start ...: 401`. If the UAT backend can't start (for
+example its Redis database was archived), the keep-alive fails with
+`UAT backend didn't start: 503`.
 
 ## Change the schedule
 
@@ -66,4 +74,9 @@ npx wrangler dev --test-scheduled
 curl "http://localhost:8787/__scheduled?cron=*/15+*+*+*+*"
 ```
 
-With a real token this starts a real puller run.
+With a real token this starts a real puller run. The keep-alive needs no
+token:
+
+```bash
+curl "http://localhost:8787/__scheduled?cron=17+19+*+*+2"
+```
