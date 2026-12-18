@@ -23,6 +23,10 @@ export async function searchSemantic(
   allowedSubjects?: string[],
   threshold: number = 0.3
 ): Promise<SemanticSearchResponse> {
+  if (!config.semanticSearch.url) {
+    throw new Error("Semantic search is not configured");
+  }
+
   const url = `${config.semanticSearch.url}/search`;
   const body = {
     query,

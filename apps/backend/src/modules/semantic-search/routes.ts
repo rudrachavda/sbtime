@@ -12,6 +12,11 @@ async function forward(
   init: RequestInit,
   res: Response
 ): Promise<void> {
+  if (!baseUrl) {
+    res.status(503).json({ error: "Semantic search is not configured" });
+    return;
+  }
+
   try {
     const response = await fetch(target, init);
     const contentType = response.headers.get("content-type") ?? "";
@@ -35,6 +40,13 @@ export default function semanticSearchRoutes(redis: RedisClientType) {
   const router = Router();
 
   router.get("/health", async (_req, res) => {
+    // No service configured: report no indexes so the AI Search button
+    // stays hidden, without a request that can only fail.
+    if (!baseUrl) {
+      res.json({ indexes: [] });
+      return;
+    }
+
     await forward(`${baseUrl}/health`, { method: "GET" }, res);
   });
 

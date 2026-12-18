@@ -72,8 +72,9 @@ export const config: Config = {
   // Set only for the uat branch in Vercel. Never set it for production.
   devAuthEnabled: process.env.DEV_AUTH_ENABLED === "true",
   semanticSearch: {
-    // Not deployed; requests to it fail at once.
-    url: envDefault("SEMANTIC_SEARCH_URL", "http://localhost:1"),
+    // Not deployed on Vercel. Empty means semantic search is off: the
+    // backend answers without calling out, so no "bad port" errors.
+    url: envDefault("SEMANTIC_SEARCH_URL", ""),
   },
   mongoDB: {
     uri: env("MONGODB_URI"),
