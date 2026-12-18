@@ -13,7 +13,7 @@ Upstash archives a free database after about 30 days with no requests.
 | `*/15 * * * *` | `enrollment-active` (seat counts, seat alerts)      |
 | `5 3,15 * * *` | `catalog-active`, then `terms-nearby`               |
 | `20 10 * * *`  | `finals-active`, then `enrollment-current-ucsbplat` |
-| `17 19 * * 2`  | UAT keep-alive (Tuesdays), no GitHub token needed   |
+| `17 19 * * 2`  | UAT keep-alive (Tuesdays): one read of UAT's Redis  |
 
 It runs on Cloudflare's free plan and has no web address.
 
@@ -40,7 +40,16 @@ It runs on Cloudflare's free plan and has no web address.
 
    The first time, Wrangler may ask to create the Worker; say yes.
 
-4. **Deploy:**
+4. **UAT keep-alive secrets.** From the UAT database in Vercel (Storage →
+   the database → .env.local tab), copy the REST address and the
+   **read-only** token:
+
+   ```bash
+   npx wrangler secret put UAT_REDIS_REST_URL     # the KV_REST_API_URL value
+   npx wrangler secret put UAT_REDIS_REST_TOKEN   # the KV_REST_API_READ_ONLY_TOKEN value
+   ```
+
+5. **Deploy:**
 
    ```bash
    npx wrangler deploy
@@ -51,14 +60,13 @@ It runs on Cloudflare's free plan and has no web address.
 - Cloudflare dashboard → Workers & Pages → `sbtime-puller-trigger` →
   **Settings → Trigger events** lists the four crons, and **Logs** shows
   `Started enrollment-active` every 15 minutes and
-  `UAT keep-alive: 404 from https://uat.ucsbtime.com/api/keepalive` on
-  Tuesdays. The 404 is expected: the path matches no route on purpose.
+  `UAT keep-alive: Upstash answered 200` on Tuesdays.
 - GitHub → Actions → Data pullers shows a new run every 15 minutes.
 
 A failed start (for example an expired token) shows in the Worker's logs as
-`GitHub refused to start ...: 401`. If the UAT backend can't start (for
-example its Redis database was archived), the keep-alive fails with
-`UAT backend didn't start: 503`.
+`GitHub refused to start ...: 401`. If the UAT database's address or token
+is wrong, or the database was archived, the keep-alive fails with
+`UAT keep-alive: Upstash answered ...`.
 
 ## Change the schedule
 
@@ -74,8 +82,8 @@ npx wrangler dev --test-scheduled
 curl "http://localhost:8787/__scheduled?cron=*/15+*+*+*+*"
 ```
 
-With a real token this starts a real puller run. The keep-alive needs no
-token:
+With a real token this starts a real puller run. With the two UAT secrets in
+`.dev.vars` too, this runs the keep-alive:
 
 ```bash
 curl "http://localhost:8787/__scheduled?cron=17+19+*+*+2"
